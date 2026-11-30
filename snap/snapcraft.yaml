@@ -40,6 +40,7 @@ apps:
       - audio-playback
       - browser-support
       - home
+      - joystick
       - network
       - network-bind
       - network-status
