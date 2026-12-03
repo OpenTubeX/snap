@@ -1,83 +1,81 @@
 # OpenTubeX Snap
 
-This repository builds and publishes the official
-[OpenTubeX](https://github.com/OpenTubeX/OpenTubeX) Snap package for `amd64`
-and `arm64` systems.
+The OpenTubeX Snap for `amd64` and `arm64`, published to the
+[Snap Store](https://snapcraft.io/opentubex). It uses strict confinement and the
+`core26` base.
 
-## Install OpenTubeX
+## Install
 
-Install OpenTubeX from the [Snap Store](https://snapcraft.io/opentubex):
+[snap.opentubex.org](https://snap.opentubex.org) has the install commands,
+including how to switch to development builds. Each release also has `.snap`
+files on [GitHub Releases](https://github.com/OpenTubeX/snap/releases).
 
-```sh
-sudo snap install opentubex --beta
-```
+## Channels
 
-Snap keeps Store installations updated automatically. To opt in to development
-snapshots, install from the edge channel instead:
+| Channel | Contents                                                 |
+| ------- | -------------------------------------------------------- |
+| `beta`  | The latest release                                       |
+| `edge`  | The latest nightly, or the latest release if it is newer |
 
-```sh
-sudo snap install opentubex --edge
-```
+A release goes to both channels and a nightly only goes to `edge`.
 
-Edge builds are intended for testing and may be unstable.
+## Publishing
 
-### Manual installation
+When a release or nightly in
+[OpenTubeX/OpenTubeX](https://github.com/OpenTubeX/OpenTubeX) has uploaded its
+packages, it sends this repository an `opentubex-release` or `opentubex-nightly`
+dispatch with the tag. The **Build and publish Snap** workflow then:
 
-You can also download the package for your architecture from
-[GitHub Releases](https://github.com/OpenTubeX/snap/releases) and install it directly:
+1. downloads the release's `amd64` and `arm64` `.deb` files and sets the Snap
+   version;
+2. builds both architectures;
+3. uploads both Snaps to the Store and releases them to their channels. If the
+   Store holds a revision for manual review, the workflow fails;
+4. attaches the Snaps to a GitHub release. Nightlies are prereleases, and only
+   the five newest are kept.
 
-```sh
-sudo snap install --dangerous ./opentubex_*.snap
-```
+You can also run the workflow manually. Without a `releaseTag` it builds the
+latest release. A manual run attaches the Snaps to the GitHub release and keeps
+them as workflow artifacts, and only uploads them to the Store with `publish`
+enabled. Releases then go to the selected `channel` and nightlies to `edge`. Use
+a run without `publish` to test packaging changes.
 
-Packages installed this way are not connected to the Snap Store and must be
-updated manually.
+If the GitHub release for a tag is immutable and already has both Snaps, a rerun
+keeps them and only uploads the new build to the Store. To replace the
+downloads, publish a new tag.
 
-## How publishing works
+## Landing page
 
-After an OpenTubeX stable or nightly release finishes uploading its packages,
-the application repository sends a repository dispatch containing the exact
-release tag. Nightlies are published to `edge`; regular releases are published to both
-`beta` and `edge`. The publish workflow then:
-
-1. downloads the release's `amd64` and `arm64` Debian packages and sets the
-   Snap version;
-2. builds both architectures using strict confinement and the Core 26 base;
-3. uploads both packages to the selected Snap Store channels once both builds
-   succeed. If the Snap Store holds a revision for manual review, it is not
-   released and the workflow fails;
-4. attaches the packages to a GitHub release. Nightlies are prereleases, and
-   only the five newest are kept.
-
-The workflow can also be run manually with a release tag. Manual runs attach
-the packages to a GitHub release and keep both builds as workflow
-artifacts. Enable the `publish` input to also publish to the Snap Store; regular
-releases use the selected channel and nightlies use `edge`.
-
-Rerunning a tag with an immutable GitHub release keeps its published packages
-after checking that both architecture assets are complete. Rebuilt packages can
-still be uploaded to the Snap Store. To replace the downloadable GitHub packages,
-publish a new release tag.
+The landing page is in `pages/`. The **Deploy GitHub Pages** workflow deploys it
+when it changes on `main`. `style.css`, `site.js`, `mark.svg`, and `fonts/` are
+the same in every OpenTubeX package repository, so copy changes to them to the
+others.
 
 ## Maintainer setup
 
-1. Log in with `snapcraft login` using an account with publishing access to
-   the registered `opentubex` Snap.
-2. Export credentials restricted to this package:
+- The `SNAPCRAFT_STORE_CREDENTIALS` secret holds Store credentials limited to
+  this Snap. Create them with an account that can publish `opentubex`:
 
-   ```sh
-   snapcraft export-login \
-     --snaps=opentubex \
-     --channels=stable,candidate,beta,edge \
-     --acls=package_access,package_push,package_update,package_release \
-     snapcraft-login.txt
-   ```
+  ```sh
+  snapcraft export-login \
+    --snaps=opentubex \
+    --channels=stable,candidate,beta,edge \
+    --acls=package_access,package_push,package_update,package_release \
+    snapcraft-login.txt
+  ```
 
-3. Add the contents of that file as the `SNAPCRAFT_STORE_CREDENTIALS`
-   repository secret.
-4. Run the **Build and publish Snap** workflow with publishing disabled and
-   test the downloaded package when changing the packaging.
+- GitHub Pages uses GitHub Actions as its source, with `snap.opentubex.org` as
+  the custom domain. Its DNS `CNAME` record points to `opentubex.github.io`.
+- The `PUSH_TOKEN` secret in OpenTubeX/OpenTubeX needs write access to this
+  repository to send the dispatches.
+- The weekly **Token expiry** workflow opens an issue in OpenTubeX/OpenTubeX
+  when the Store credentials expire within 30 days or stop working.
 
-The OpenTubeX application repository uses its existing `PUSH_TOKEN` secret to
-send the cross-repository dispatch. That token needs write access to this
-repository.
+## Tests
+
+The **Validate release workflow** workflow runs the workflow tests on every push
+and pull request:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
